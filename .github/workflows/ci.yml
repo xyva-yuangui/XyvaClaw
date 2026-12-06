@@ -53,3 +53,55 @@ jobs:
                   bad += 1
           sys.exit(1 if bad else 0)
           EOF
+
+  # 干净环境一键安装冒烟测试：每次发版前自动验证 Linux 安装全流程。
+  # OpenClaw 升级改 schema / 插件接口时，这里先报警，而不是等用户装不上。
+  install-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Clean install (Linux, auto mode)
+        env:
+          DEEPSEEK_API_KEY: sk-ci-fake-key
+          XYVACLAW_HOME: ${{ runner.temp }}/xyvaclaw-home
+        run: bash xyvaclaw-setup-linux.sh --auto
+
+      - name: Verify gateway, cognitive server and config
+        env:
+          OPENCLAW_HOME: ${{ runner.temp }}/xyvaclaw-home
+        run: |
+          command -v openclaw
+          openclaw --version
+          openclaw config validate
+          # 安装器已在后台启动网关；等待端口就绪
+          ok=""
+          for i in $(seq 1 36); do
+            if curl -sf -o /dev/null http://127.0.0.1:18789/; then ok=1; break; fi
+            sleep 5
+          done
+          [ -n "$ok" ] && echo "gateway OK (18789)" || { echo "gateway FAILED"; tail -50 "$OPENCLAW_HOME/logs/gateway.log" 2>/dev/null; exit 1; }
+          curl -sf http://127.0.0.1:19091/health && echo "cognitive server OK (19091)"
+
+      - name: Show plugin registration state
+        if: always()
+        env:
+          OPENCLAW_HOME: ${{ runner.temp }}/xyvaclaw-home
+        run: openclaw plugins list 2>/dev/null | grep -iE "v15-cognitive|feishu_local|lossless" || echo "plugins not listed"
+
+      - name: Stop background processes
+        if: always()
+        run: |
+          pkill -f "openclaw gateway" || true
+          pkill -f cognitive-server-v15 || true
