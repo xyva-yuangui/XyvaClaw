@@ -287,17 +287,19 @@ cleanup_existing_claws() {
         done
     fi
 
-    # --- Kill processes on port 18789 ---
+    # --- Kill processes on xyvaClaw ports (gateway/proxy/wizard/cognitive) ---
     if command -v lsof &>/dev/null; then
         local PORT_PIDS
-        PORT_PIDS=$(lsof -ti:18789 2>/dev/null || true)
-        if [ -n "$PORT_PIDS" ]; then
-            FOUND_ISSUES=true
-            log_info "端口 18789 被占用，正在释放..."
-            echo "$PORT_PIDS" | xargs kill -9 2>/dev/null || true
-            sleep 1
-            log_ok "端口 18789 已释放"
-        fi
+        for _port in 18789 18790 19090 19091; do
+            PORT_PIDS=$(lsof -ti:$_port 2>/dev/null || true)
+            if [ -n "$PORT_PIDS" ]; then
+                FOUND_ISSUES=true
+                log_info "端口 $_port 被占用，正在释放..."
+                echo "$PORT_PIDS" | xargs kill -9 2>/dev/null || true
+                sleep 1
+                log_ok "端口 $_port 已释放"
+            fi
+        done
     fi
 
     if [ "$FOUND_ISSUES" = true ]; then
@@ -321,7 +323,7 @@ if command -v openclaw &>/dev/null; then
     log_ok "OpenClaw 已安装 ($CURRENT_VER)"
 else
     log_info "安装 OpenClaw..."
-    npm install -g openclaw@latest
+    npm install -g "openclaw@${OPENCLAW_VERSION:-latest}"
     log_ok "OpenClaw 安装完成"
 fi
 
@@ -602,6 +604,18 @@ PYEOF
             log_ok "V15 认知钩子自检通过，已自动开启"
         else
             log_info "V15 认知钩子自动开启失败，保持默认关闭（可手动开启）"
+        fi
+        COGNITIVE_SERVER="$XYVACLAW_HOME/workspace/scripts/v15/cognitive-server-v15.py"
+        if [ -f "$COGNITIVE_SERVER" ]; then
+            if ! curl -s -o /dev/null "http://127.0.0.1:19091/health" 2>/dev/null; then
+                nohup python3 "$COGNITIVE_SERVER" > "$XYVACLAW_HOME/logs/cognitive-server.log" 2>&1 &
+                sleep 2
+            fi
+            if curl -s -o /dev/null "http://127.0.0.1:19091/health" 2>/dev/null; then
+                log_ok "V15 认知常驻服务已启动 (127.0.0.1:19091)"
+            else
+                log_info "认知常驻服务未启动，钩子将回退到子进程模式（不影响使用）"
+            fi
         fi
     else
         log_info "V15 认知核心自检未通过，认知钩子保持关闭（不影响正常使用）"

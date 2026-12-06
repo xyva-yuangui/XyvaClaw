@@ -706,13 +706,36 @@ def finalize_response(payload: dict) -> dict:
     if sc_mod:
         try:
             cal = sc_mod.SelfCalibration()
-            cal.calibrate(
-                intent=payload.get("intent", ""),
-                model_used=payload.get("model_used", ""),
-                quality_score=result["quality_score"],
-            )
+            domain = cal._classify_domain(user_input) if hasattr(cal, "_classify_domain") else (payload.get("intent", "") or "general")
+            cal.record_outcome(domain, result["quality_score"], result["quality_score"] >= 0.7)
         except Exception as e:
             result["errors"].append({"stage": "self_calibration", "message": str(e)})
+
+    # 记忆写入: 热区会话 + 温区索引, 让后续检索能命中本轮对话
+    mem_mod = _get_memory()
+    if mem_mod and user_input:
+        try:
+            fabric = mem_mod.MemoryFabric()
+            fabric.append_conversation(session_id, "user", user_input)
+            if draft:
+                fabric.append_conversation(session_id, "assistant", draft)
+                conn = fabric._get_warm_db()
+                fabric._index_entry(conn, "conversation", user_input[:40],
+                                    f"用户: {user_input}\n助手: {draft}", "conversation")
+                conn.commit()
+        except Exception as e:
+            result["errors"].append({"stage": "memory_write", "message": str(e)})
+
+    # 纠错即时学习: 用户纠正时落盘到 .learnings, 供后续注入
+    if payload.get("intent") == "correction" and user_input:
+        try:
+            learnings_dir = WORKSPACE / ".learnings"
+            learnings_dir.mkdir(parents=True, exist_ok=True)
+            with open(learnings_dir / "LEARNINGS.md", "a", encoding="utf-8") as f:
+                f.write(f"\n- [{datetime.now().strftime('%Y-%m-%d %H:%M')}] 用户纠正: {user_input[:200]}\n")
+            result["adjustments"].append("correction_recorded")
+        except Exception as e:
+            result["errors"].append({"stage": "correction_learning", "message": str(e)})
 
     return result
 
@@ -877,6 +900,8 @@ def analyze_only(user_input: str, max_context_chars: int = 1200) -> dict:
                 if out["risk_level"]:
                     seg += f" 风险={out['risk_level']}"
                 parts.append(seg)
+                if out["intent"] == "correction":
+                    parts.append("用户正在纠正上一轮回答: 先确认理解偏差, 按纠正后的意思重答, 并记住这次纠正")
             if hasattr(re_mod, "detect_compound_intent"):
                 out["compound_intent"] = bool(re_mod.detect_compound_intent(text))
                 if out["compound_intent"]:
@@ -888,7 +913,12 @@ def analyze_only(user_input: str, max_context_chars: int = 1200) -> dict:
     mem_mod = _get_memory()
     if mem_mod:
         try:
-            hits = mem_mod.MemoryFabric().search(text, top_k=3)
+            fabric = mem_mod.MemoryFabric()
+            try:
+                fabric.append_conversation(os.environ.get("XYVACLAW_SESSION", "default"), "user", text)
+            except Exception:
+                pass
+            hits = fabric.search(text, top_k=3)
             if hits:
                 out["memory_hits"] = len(hits)
                 lines = []

@@ -34,7 +34,12 @@ function loadData() {
 }
 
 function saveData(data) {
-  fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2));
+  if (Array.isArray(data.events) && data.events.length > 1000) {
+    data.events = data.events.slice(-1000);
+  }
+  const tmp = DATA_FILE + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(data, null, 2));
+  fs.renameSync(tmp, DATA_FILE);
 }
 
 function today() {
@@ -98,7 +103,7 @@ const server = http.createServer((req, res) => {
   // GET /v1/stats
   if (req.method === 'GET' && req.url.startsWith('/v1/stats')) {
     const auth = req.headers['authorization'] || '';
-    if (auth !== `Bearer ${ADMIN_KEY}`) {
+    if (!ADMIN_KEY || auth !== `Bearer ${ADMIN_KEY}`) {
       res.writeHead(401, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify({ error: 'unauthorized' }));
     }
