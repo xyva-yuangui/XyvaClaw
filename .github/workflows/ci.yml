@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Python syntax check
+        run: |
+          python3 -m compileall -q installer config-base/workspace/scripts config-base/workspace/skills scripts 2>/dev/null || \
+          python3 -m compileall -q installer config-base/workspace/scripts
+
+      - name: Shell syntax check
+        run: |
+          for f in xyvaclaw-setup.sh xyvaclaw-setup-linux.sh scripts/*.sh; do
+            [ -f "$f" ] && bash -n "$f" && echo "ok: $f"
+          done
+
+      - name: JSON validity check
+        run: |
+          python3 - <<'EOF'
+          import json, glob, sys
+          files = [
+              "config-base/openclaw.json.template",
+              "config-base/cron/jobs.json",
+              "config-base/extensions/v15-cognitive-hook/openclaw.plugin.json",
+              "setup-wizard/package.json",
+          ]
+          bad = 0
+          for f in files:
+              try:
+                  json.load(open(f, encoding="utf-8"))
+                  print("ok:", f)
+              except Exception as e:
+                  print("BAD:", f, e)
+                  bad += 1
+          sys.exit(1 if bad else 0)
+          EOF

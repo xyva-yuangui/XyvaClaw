@@ -19,9 +19,14 @@ def load_env(env_path):
         line = line.strip()
         if not line or line.startswith('#'):
             continue
+        if line.startswith('export '):
+            line = line[len('export '):]
         if '=' in line:
             key, _, value = line.partition('=')
-            env[key.strip()] = value.strip().strip('"').strip("'")
+            value = value.strip()
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'"):
+                value = value[1:-1]
+            env[key.strip()] = value
     return env
 
 
@@ -98,7 +103,10 @@ def apply_env(data, env):
             providers['bailian']['baseUrl'] = bailian_base_url(bailian_key)
 
     # Custom providers from .env
-    custom_count = int(env.get('CUSTOM_PROVIDER_COUNT', '0') or '0')
+    try:
+        custom_count = int(env.get('CUSTOM_PROVIDER_COUNT', '0') or '0')
+    except (TypeError, ValueError):
+        custom_count = 0
     if custom_count > 0:
         if 'models' not in data:
             data['models'] = {'mode': 'merge', 'providers': {}}
@@ -132,6 +140,9 @@ def apply_env(data, env):
     if 'models' in data and 'providers' in data['models']:
         to_remove = []
         for name, prov in data['models']['providers'].items():
+            if not isinstance(prov, dict):
+                to_remove.append(name)
+                continue
             key = prov.get('apiKey', '')
             if not key or key.startswith('__'):
                 to_remove.append(name)
@@ -142,12 +153,15 @@ def apply_env(data, env):
     available_models = []
     if 'models' in data and 'providers' in data['models']:
         for pname, prov in data['models']['providers'].items():
+            if not isinstance(prov, dict):
+                continue
             for m in prov.get('models', []):
-                available_models.append(f"{pname}/{m['id']}")
+                if isinstance(m, dict) and m.get('id'):
+                    available_models.append(f"{pname}/{m['id']}")
 
     if available_models and 'agents' in data and 'defaults' in data['agents']:
         defaults = data['agents']['defaults']
-        if 'model' in defaults:
+        if isinstance(defaults.get('model'), dict):
             primary = defaults['model'].get('primary', '')
             if primary not in available_models:
                 defaults['model']['primary'] = available_models[0]
@@ -367,12 +381,26 @@ def main():
             print(f"  (also checked fallback: {fallback})")
             sys.exit(1)
 
-    data = json.loads(template_path.read_text())
+    try:
+        data = json.loads(template_path.read_text())
+    except (OSError, json.JSONDecodeError) as e:
+        print(f"Error: failed to read template {template_path}: {e}")
+        sys.exit(1)
     env = load_env(env_path)
-    wizard = load_wizard_config(wizard_path) if wizard_path else {}
+    try:
+        wizard = load_wizard_config(wizard_path) if wizard_path else {}
+    except (OSError, json.JSONDecodeError) as e:
+        print(f"Warning: failed to read wizard config {wizard_path}: {e}; continuing without it")
+        wizard = {}
 
-    data = apply_env(data, env)
-    data = apply_wizard(data, wizard)
+    try:
+        data = apply_env(data, env)
+    except Exception as e:
+        print(f"Warning: apply_env failed ({type(e).__name__}: {e}); continuing with template defaults")
+    try:
+        data = apply_wizard(data, wizard)
+    except Exception as e:
+        print(f"Warning: apply_wizard failed ({type(e).__name__}: {e}); continuing with env-based config")
 
     # Output to .openclaw/ nested directory (OpenClaw 2026.3.x convention)
     if output_dir:

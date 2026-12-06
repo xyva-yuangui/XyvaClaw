@@ -8,11 +8,11 @@
 [![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Linux-lightgrey.svg)]()
 [![Node.js](https://img.shields.io/badge/Node.js-22%2B-green.svg)]()
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)]()
-[![Skills](https://img.shields.io/badge/Skills-42%2B-orange.svg)]()
+[![Skills](https://img.shields.io/badge/Skills-54-orange.svg)]()
 [![V15 Pipeline](https://img.shields.io/badge/Cognitive-V15-red.svg)]()
 [![Feishu](https://img.shields.io/badge/Feishu-Deep%20Integration-purple.svg)]()
 
-**一键部署 · 五阶段认知管道 · 42+ 技能 · 四层记忆系统 · 三级 API 容灾 · 自我进化**
+**一键部署 · 五阶段认知管道 · 54 技能 · 四层记忆系统 · 三级 API 容灾 · 自我进化**
 
 [🇨🇳 中文](#-中文介绍) · [🇬🇧 English](README_EN.md) · [📖 架构文档](docs/PRODUCT-ARCHITECTURE.md) · [📖 Architecture Doc](docs/PRODUCT-ARCHITECTURE_EN.md)
 
@@ -53,7 +53,7 @@ cd XyvaClaw && bash xyvaclaw-setup.sh
 </td>
 <td width="33%" align="center">
 <img src="docs/images/wizard-skills.png" alt="Step 3: 技能选装" /><br/>
-<b>③ 按需选择 38+ 技能</b>
+<b>③ 按需选择 54 技能</b>
 </td>
 </tr>
 <tr>
@@ -98,7 +98,7 @@ xyvaclaw gateway          # 启动 AI 助手
 
 - ✅ 检测并安装缺失依赖（Node.js、Python、ffmpeg）
 - ✅ 弹出**图形化配置向导**（浏览器中填写 API Key）
-- ✅ 部署 42+ 技能和所有配置
+- ✅ 部署 54 技能和所有配置
 - ✅ 设置开机自启动
 
 </details>
@@ -238,7 +238,7 @@ Tier 1: DeepSeek (5s timeout)  ──失败──→  Tier 2: Qwen3.5+ (15s)  �
 
 ---
 
-## ⚡ 42+ 技能
+## ⚡ 54 技能
 
 <details>
 <summary><b>🔧 核心（默认启用）</b></summary>

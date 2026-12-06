@@ -8,11 +8,11 @@
 [![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Linux-lightgrey.svg)]()
 [![Node.js](https://img.shields.io/badge/Node.js-22%2B-green.svg)]()
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)]()
-[![Skills](https://img.shields.io/badge/Skills-42%2B-orange.svg)]()
+[![Skills](https://img.shields.io/badge/Skills-54-orange.svg)]()
 [![V15 Pipeline](https://img.shields.io/badge/Cognitive-V15-red.svg)]()
 [![Feishu](https://img.shields.io/badge/Feishu-Deep%20Integration-purple.svg)]()
 
-**One-click deploy · 5-stage cognitive pipeline · 42+ skills · 4-tier memory · 3-level API fallback · Self-evolving**
+**One-click deploy · 5-stage cognitive pipeline · 54 skills · 4-tier memory · 3-level API fallback · Self-evolving**
 
 [🇨🇳 中文](README.md) · [🇬🇧 English](#-what-is-xyvaclaw) · [📖 Architecture Doc](docs/PRODUCT-ARCHITECTURE_EN.md) · [📖 架构文档](docs/PRODUCT-ARCHITECTURE.md)
 
@@ -47,7 +47,7 @@ git clone https://github.com/xyva-yuangui/XyvaClaw.git && cd XyvaClaw && bash xy
 
 - ✅ Detects and installs missing dependencies (Node.js, Python, ffmpeg)
 - ✅ Launches a **web-based setup wizard** (enter API key in your browser)
-- ✅ Deploys 42+ skills and all configurations
+- ✅ Deploys 54 skills and all configurations
 - ✅ Sets up auto-start on boot
 
 ### After installation
@@ -215,7 +215,7 @@ Temp memory → Daily memory → Long-term memory → Operating rules (AGENTS.md
 
 ---
 
-## ⚡ 42+ Skills
+## ⚡ 54 Skills
 
 <details>
 <summary><b>🔧 Core (enabled by default)</b></summary>
