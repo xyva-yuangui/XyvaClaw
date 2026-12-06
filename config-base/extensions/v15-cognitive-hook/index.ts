@@ -134,8 +134,10 @@ function runAnalyze(cfg: HookConfig, text: string): Promise<AnalyzeResult | null
 
     let child: ReturnType<typeof spawn>;
     try {
+      const workspaceDir = cfg.scriptPath.replace(/\/scripts\/v15\/cognitive-core-v15\.py$/, "");
       child = spawn(cfg.pythonBin, [cfg.scriptPath, "--analyze", text], {
         stdio: ["ignore", "pipe", "ignore"],
+        env: { ...process.env, OPENCLAW_WORKSPACE: workspaceDir },
       });
     } catch {
       done(null);
@@ -201,12 +203,24 @@ const plugin = {
       api?.logger?.info?.("[v15-hook] disabled by config");
       return;
     }
-    if (!existsSync(cfg.scriptPath)) {
+    // 安装布局: OPENCLAW_HOME=~/.xyvaclaw, 脚本在 $OPENCLAW_HOME/workspace/scripts/v15/
+    // 默认值 ~/.openclaw/... 只在默认布局下成立, 这里逐个候选路径探测
+    const candidates = [
+      cfg.scriptPath,
+      process.env.OPENCLAW_HOME
+        ? join(process.env.OPENCLAW_HOME, "workspace/scripts/v15/cognitive-core-v15.py")
+        : "",
+      join(homedir(), ".xyvaclaw/workspace/scripts/v15/cognitive-core-v15.py"),
+      join(homedir(), ".openclaw/workspace/scripts/v15/cognitive-core-v15.py"),
+    ].filter(Boolean);
+    const found = candidates.find((c) => existsSync(c));
+    if (!found) {
       api?.logger?.warn?.(
-        `[v15-hook] cognitive-core not found at ${cfg.scriptPath}; hook not registered`,
+        `[v15-hook] cognitive-core not found (tried: ${candidates.join(", ")}); hook not registered`,
       );
       return;
     }
+    cfg.scriptPath = found;
 
     let consecutiveFailures = 0;
     let mutedReason = "";

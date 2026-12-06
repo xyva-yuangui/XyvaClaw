@@ -144,8 +144,15 @@ if command -v openclaw &>/dev/null; then
     log_ok "OpenClaw 已安装 ($CURRENT_VER)"
 else
     log_info "安装 OpenClaw..."
-    sudo npm install -g "openclaw@${OPENCLAW_VERSION:-latest}"
-    log_ok "OpenClaw 安装完成"
+    # sudo 会重置 PATH, nvm 装的 npm 会找不到; 先试免 sudo, 失败再带 PATH 用 sudo
+    if ! npm install -g "openclaw@${OPENCLAW_VERSION:-2026.12.3}" 2>/dev/null; then
+        sudo env "PATH=$PATH" npm install -g "openclaw@${OPENCLAW_VERSION:-2026.12.3}"
+    fi
+    if ! command -v openclaw &>/dev/null; then
+        log_warn "OpenClaw 安装后仍找不到 openclaw 命令，请检查 npm 全局路径后重试"
+        exit 1
+    fi
+    log_ok "OpenClaw 安装完成 ($(openclaw --version 2>/dev/null | head -1))"
 fi
 
 # ============================================
@@ -314,7 +321,7 @@ PYEOF
         # 常驻认知服务: 避免每条消息 spawn python3
         if [ -f "$COGNITIVE_SERVER" ]; then
             if ! curl -s -o /dev/null "http://127.0.0.1:19091/health" 2>/dev/null; then
-                nohup python3 "$COGNITIVE_SERVER" > "$XYVACLAW_HOME/logs/cognitive-server.log" 2>&1 &
+                OPENCLAW_WORKSPACE="$XYVACLAW_HOME/workspace" nohup python3 "$COGNITIVE_SERVER" > "$XYVACLAW_HOME/logs/cognitive-server.log" 2>&1 &
                 sleep 2
             fi
             if curl -s -o /dev/null "http://127.0.0.1:19091/health" 2>/dev/null; then
@@ -386,6 +393,128 @@ if [ -f "$XYVACLAW_HOME/openclaw.json" ]; then
     sed -i 's|/opt/homebrew/bin/ffprobe|/usr/bin/ffprobe|g' "$XYVACLAW_HOME/openclaw.json" 2>/dev/null || true
 fi
 
+chmod 700 "$XYVACLAW_HOME/.openclaw" 2>/dev/null || true
+OPENCLAW_CONFIG="$XYVACLAW_HOME/.openclaw/openclaw.json"
+if [ -f "$OPENCLAW_CONFIG" ]; then
+    log_info "注册本地插件到 OpenClaw..."
+
+    # Save plugins AND channels config, then temporarily strip both.
+    # OpenClaw validates the ENTIRE config before running any command, so:
+    #   - unknown channel IDs (e.g. "webchat") → config invalid → plugins install fails
+    #   - unregistered plugin names in plugins.allow → config invalid → plugins install fails
+    # We must produce a minimal valid config so `openclaw plugins install --link` can run.
+    python3 -c "
+import json, sys
+p = sys.argv[1]
+with open(p) as f: d = json.load(f)
+stash = {
+    'plugins': d.get('plugins', {}),
+    'channels': d.get('channels', {}),
+}
+with open(p + '.stash', 'w') as f: json.dump(stash, f)
+d['plugins'] = {'allow': [], 'slots': {}, 'entries': {}}
+d['channels'] = {}
+with open(p, 'w') as f: json.dump(d, f, indent=2)
+" "$OPENCLAW_CONFIG"
+
+    export OPENCLAW_HOME="$XYVACLAW_HOME"
+
+    # Register lossless-claw
+    PLUGINS_OK=true
+    if [ -d "$XYVACLAW_HOME/extensions/lossless-claw" ]; then
+        if openclaw plugins install --link --force --accept-capabilities "$XYVACLAW_HOME/extensions/lossless-claw" 2>&1 | tail -3; then
+            log_ok "lossless-claw 插件已注册"
+        else
+            log_warn "lossless-claw 插件注册失败（将使用手动注入）"
+            PLUGINS_OK=false
+        fi
+    fi
+
+    # Register feishu_local
+    if [ -d "$XYVACLAW_HOME/extensions/feishu" ]; then
+        if openclaw plugins install --link --force --accept-capabilities "$XYVACLAW_HOME/extensions/feishu" 2>&1 | tail -3; then
+            log_ok "feishu_local 插件已注册"
+        else
+            log_warn "feishu_local 插件注册失败（将使用手动注入）"
+            PLUGINS_OK=false
+        fi
+    fi
+
+    # Register v15-cognitive-hook (认知注入钩子，默认在 openclaw.json 中 disabled)
+    if [ -d "$XYVACLAW_HOME/extensions/v15-cognitive-hook" ]; then
+        if openclaw plugins install --link --force --accept-capabilities "$XYVACLAW_HOME/extensions/v15-cognitive-hook" 2>&1 | tail -3; then
+            log_ok "v15-cognitive-hook 插件已注册"
+        else
+            log_warn "v15-cognitive-hook 插件注册失败"
+            PLUGINS_OK=false
+        fi
+    fi
+
+    # Fallback: if openclaw plugins install failed, manually inject load.paths
+    if [ "$PLUGINS_OK" = false ]; then
+        log_info "手动注入插件路径..."
+        python3 -c "
+import json, sys, os
+p = sys.argv[1]
+with open(p) as f: d = json.load(f)
+load = d.setdefault('plugins', {}).setdefault('load', {})
+paths = load.get('paths', [])
+for ext_path in [os.path.join(os.environ.get('XYVACLAW_HOME',''), 'extensions/lossless-claw'), os.path.join(os.environ.get('XYVACLAW_HOME',''), 'extensions/feishu'), os.path.join(os.environ.get('XYVACLAW_HOME',''), 'extensions/v15-cognitive-hook')]:
+    if ext_path not in paths:
+        paths.append(ext_path)
+load['paths'] = paths
+d['plugins']['load'] = load
+with open(p, 'w') as f: json.dump(d, f, indent=2)
+print('injected load.paths:', paths)
+" "$OPENCLAW_CONFIG"
+    fi
+
+    # Merge stashed plugins + channels back into the config that openclaw
+    # plugins install wrote (preserving load.paths and installs registry).
+    # Also filter out unknown channel IDs to prevent config validation errors.
+    python3 -c "
+import json, sys, os
+p = sys.argv[1]
+stash_path = p + '.stash'
+if not os.path.exists(stash_path):
+    sys.exit(0)
+with open(p) as f: d = json.load(f)
+with open(stash_path) as f: stash = json.load(f)
+
+# --- Restore plugins (merge) ---
+saved_plugins = stash.get('plugins', {})
+cur = d.setdefault('plugins', {})
+cur_allow = cur.get('allow', [])
+for item in saved_plugins.get('allow', []):
+    if item not in cur_allow:
+        cur_allow.append(item)
+cur['allow'] = cur_allow
+cur.setdefault('slots', {}).update(saved_plugins.get('slots', {}))
+cur_entries = cur.setdefault('entries', {})
+for name, entry in saved_plugins.get('entries', {}).items():
+    if name not in cur_entries:
+        cur_entries[name] = entry
+    else:
+        if 'config' in entry:
+            cur_entries[name].setdefault('config', {}).update(entry['config'])
+        if 'enabled' in entry:
+            cur_entries[name]['enabled'] = entry['enabled']
+d['plugins'] = cur
+
+# --- Restore channels (filter out unknown IDs) ---
+KNOWN_CHANNELS = {'feishu', 'dingtalk', 'slack', 'discord', 'telegram', 'wechat', 'whatsapp', 'webchat'}
+saved_channels = stash.get('channels', {})
+for ch_name, ch_conf in saved_channels.items():
+    if ch_name in KNOWN_CHANNELS:
+        d.setdefault('channels', {})[ch_name] = ch_conf
+
+with open(p, 'w') as f: json.dump(d, f, indent=2)
+os.remove(stash_path)
+" "$OPENCLAW_CONFIG"
+
+    log_ok "插件配置已恢复"
+fi
+
 # ============================================
 # Step 7: Environment + systemd
 # ============================================
@@ -434,7 +563,7 @@ After=network.target
 
 [Service]
 Type=simple
-User=$USER
+User=${USER:-$(id -un)}
 ExecStart=${OPENCLAW_BIN} gateway
 Restart=always
 RestartSec=10
