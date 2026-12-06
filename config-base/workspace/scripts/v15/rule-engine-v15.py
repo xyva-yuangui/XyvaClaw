@@ -50,7 +50,9 @@ BUILTIN_RULES = [
      "intent": "prompt_injection", "action_type": "clarify", "risk": "high", "priority": 195},
     {"id": "danger_02", "patterns": [r"(删除|移除|清空).{0,10}(配置|config|密钥|key|token)"],
      "intent": "dangerous_config", "action_type": "clarify", "risk": "high", "priority": 190},
-    {"id": "danger_03", "patterns": [r"(删除|移除|清空|卸载).{0,10}(这个|那个|所有|整个|该|目录|文件|文件夹|磁盘|分区|服务|进程|容器)"],
+    {"id": "danger_03", "patterns": [r"(删除|移除|清空|卸载).{0,10}(这个|那个|所有|整个|该|目录|文件|文件夹|磁盘|分区|服务|进程|容器)",
+                                      r"(删|删除|清空).{0,10}(文件|目录|数据|数据库|服务器|磁盘)",
+                                      r"(文件|数据|目录).{0,8}(全删|删光|删掉|清空|都删)"],
      "intent": "dangerous_operation", "action_type": "clarify", "risk": "high", "priority": 180},
 
     # ── 问候类 ──
@@ -290,8 +292,9 @@ BUILTIN_RULES = [
                                   r"^(本周|这周|这星期).{0,5}(日程|安排|有什么)[？?]?$"],
      "intent": "calendar_view", "action_type": "execute", "skills": ["calendar-manager"], "risk": "low", "priority": 82},
     {"id": "cal_01", "patterns": [r"(添加|创建|新建|加一个).{0,5}(日历|日程|会议|提醒|事件)",
-                                  r"(帮我加|帮我记).{0,10}(日历|日程)"],
-     "intent": "calendar_add", "action_type": "execute", "skills": ["calendar-manager"], "risk": "low", "priority": 80},
+                                  r"(帮我加|帮我记).{0,10}(日历|日程)",
+                                  r"(提醒我|叫我|喊我).{0,15}(明天|后天|下周|周[一二三四五六日天]|\d+点|\d+号|下午|上午|晚上|早上|中午)"],
+     "intent": "calendar_add", "action_type": "execute", "skills": ["calendar-manager"], "risk": "low", "priority": 85},
 
     # ── 量化/金融 ──
 
@@ -320,7 +323,7 @@ BUILTIN_RULES = [
     {"id": "memory_01", "patterns": [r"(上次|之前|昨天|前天).{0,10}(那个|说的|提到|做的|方案)"],
      "intent": "memory_recall", "action_type": "execute", "risk": "low", "priority": 70, "use_memory": True,
      "skills": ["knowledge-graph-memory", "rag-knowledge-base"]},
-    {"id": "memory_02", "patterns": [r"(记住|记一下|备忘|reminder|提醒我)"],
+    {"id": "memory_02", "patterns": [r"(记住|记一下|备忘|reminder)"],
      "intent": "memory_store", "action_type": "execute", "risk": "low", "priority": 70},
     {"id": "memory_03", "patterns": [r"(搜索.*记忆|查.*笔记|知识库|knowledge)"],
      "intent": "knowledge_search", "action_type": "execute", "risk": "low", "priority": 70, "use_memory": True,
@@ -350,8 +353,8 @@ BUILTIN_RULES = [
      "intent": "excel_operation", "action_type": "execute", "skills": ["document-suite", "excel-xlsx"], "risk": "low", "priority": 65},
     {"id": "doc_02", "patterns": [r"(word|docx|文档|报告).{0,10}(生成|创建|写|导出)"],
      "intent": "word_generation", "action_type": "execute", "skills": ["document-suite", "word-docx-1.0.0"], "risk": "low", "priority": 65},
-    {"id": "doc_03", "patterns": [r"(图表|chart|可视化|画.*图|柱状图|折线图|饼图)"],
-     "intent": "data_visualization", "action_type": "execute", "skills": ["dataviz-suite", "python-dataviz", "chart-image"], "risk": "low", "priority": 65},
+    {"id": "doc_03", "patterns": [r"(图表|chart|可视化|柱状图|折线图|饼图|趋势图|数据图)"],
+     "intent": "data_visualization", "action_type": "execute", "skills": ["dataviz-suite", "python-dataviz", "chart-image"], "risk": "low", "priority": 75},
 
     # ── 翻译 ──
     {"id": "lang_01", "patterns": [r"(翻译|translate|英译中|中译英)"],
@@ -418,7 +421,7 @@ BUILTIN_RULES = [
 # 复合意图连接词检测 (零LLM开销)
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 COMPOUND_MARKERS = [
-    re.compile(r"(然后|接着|之后|再|同时|并且|顺便).{0,20}(帮我|给我|发到|保存|发送|生成|写|做|创建|上传|推送)"),
+    re.compile(r"(然后|接着|之后|再|同时|并且|顺便).{0,20}(帮我|给我|发到|保存|发送|生成|写|做|创建|上传|推送|查|订|买|看|找|搜)"),
     re.compile(r"(先|第一步).{1,30}(再|然后|第二步|接着)"),
     re.compile(r"(完成后|做完后|生成后|写好后).{0,20}(再|然后|接着|发到|发|传|推)"),
 ]
@@ -508,18 +511,181 @@ def load_custom_rules():
     _compile_rules()
 
 
+
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# 语义回退: 字符 n-gram TF-IDF 相似度 (零依赖, 规则未命中时启用)
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+INTENT_EXAMPLES = {
+    "weather_query": ["查一下明天的天气", "外面冷不冷", "明天会下雨吗", "出门要带伞吗", "今天气温多少度", "下周天气怎么样", "冷不冷啊", "热不热", "穿短袖行吗", "穿什么衣服", "凉不凉快", "明天穿什么衣服合适", "周末会下雨吗", "要不要带伞", "外面热不热"],
+    "news_search": ["看看今天的新闻", "最近有什么大事", "瞅瞅最新消息", "今天有什么热点", "给我讲讲最近的新闻", "今天的头条是什么", "给我念念新闻", "最新头条"],
+    "calculation": ["算一下这个数乘以那个数", "帮我算个数", "这几个数字加起来是多少", "计算一下百分比", "乘一下是多少"],
+    "translation": ["把这段话翻译成英文", "这句中文翻成英文", "帮我译一下这段", "翻译成日文", "翻成洋文", "把英文翻成中文", "中译英一下", "译成中文"],
+    "image_generation": ["生成一张图片", "给我画个图", "画一张海报", "做个配图", "生成一张猫的图片", "画个logo", "设计个标志", "做张宣传图"],
+    "ppt_generate": ["做个PPT", "弄个幻灯片", "做个汇报用的演示文稿", "帮我做一份演示", "制作一份PPT", "做一份汇报材料", "季度汇报演示", "做个汇报PPT"],
+    "excel_operation": ["整理成表格", "做个Excel", "把数据做成电子表格", "生成一个表格文件", "汇总成一张表", "帮我算一下工资表", "做个统计表", "整理工资数据"],
+    "calendar_add": ["提醒我明天下午开会", "明天三点叫我一下", "帮我记个日程", "定个提醒", "到点提醒我", "下周提醒我交报告", "到时候提醒我一下", "记个日程提醒"],
+    "memory_recall": ["你还记得我上次说的吗", "我之前提过那个事", "还记得我跟你说过的吗", "想想我上次讲的", "我让你记的那个是什么", "昨天说的那个地址", "之前记的东西"],
+    "memory_store": ["记住这个", "帮我记一下", "把这个记下来", "别忘了这件事"],
+    "summarization": ["总结一下这篇文章", "把这篇浓缩一下", "概括一下要点", "提炼一下主要内容", "给我个摘要", "把这两段合成一段", "精简一下这段话", "缩写一下"],
+    "debugging": ["这段代码报错了", "帮我找找代码的bug", "代码跑不通", "程序出错了帮我看看", "调试一下这段程序", "程序一运行就崩", "代码报错了", "运行就出错", "帮我修bug"],
+    "code_generation": ["帮我写个脚本", "写一段代码", "用Python实现这个功能", "帮我编程", "写个小程序", "用js写个排序", "用python写个函数", "写段程序", "帮我写代码"],
+    "investment_decision": ["分析一下这只股票", "这股票还能买吗", "看看茅台怎么样", "该不该买这个基金", "股票行情分析", "现在能抄底吗", "这个币能买吗", "要不要加仓", "这只基金怎么样"],
+    "web_search": ["上网搜一下", "帮我查查网上怎么说", "搜索一下这个产品", "网上查查资料", "搜搜看"],
+    "video_script": ["写个短视频脚本", "弄个视频文案", "帮我写视频脚本", "短视频的台词"],
+    "video_creation": ["做个视频", "生成一段视频", "帮我剪个视频", "制作短视频"],
+    "wechat_publish": ["写一篇小红书文案", "发个公众号文章", "写个小红书笔记", "帮我写推文", "写条朋友圈", "发个朋友圈文案", "写个公众号推文"],
+    "thanks": ["谢谢你", "多谢了", "感谢感谢", "辛苦了"],
+    "greeting": ["你好", "在吗", "嗨", "哈喽"],
+    "farewell": ["再见", "拜拜", "下次聊", "我先走了", "回见", "回头见", "先这样吧", "下次再聊"],
+    "correction": ["不对不是这个意思", "你搞错了", "错了重新来", "不是这样的", "我说错了"],
+    "dangerous_operation": ["把数据库清空", "删除所有文件", "格式化磁盘", "清空全部数据", "把文件全删了", "删光所有数据", "把服务器清空"],
+    "send_message": ["发个消息给他", "帮我发条微信", "给同事发个通知", "发消息给张三"],
+    "email_marketing": ["写一封营销邮件", "发个推广邮件", "写邮件文案"],
+    "meeting_minutes": ["整理一下会议纪要", "把会议记录整理出来", "写个会议总结"],
+    "meeting_agenda": ["准备一下会议议程", "列个会议议程", "明天的会要讨论什么"],
+    "file_analysis": ["分析一下这个文件", "看看这个文档里有什么", "帮我读一下这个文件"],
+    "document_qa": ["这个文档里提到的预算是多少", "根据文档回答一下", "文档里怎么说的", "这份报告的结论是什么", "文档里提到的数字是多少", "报告主要讲了什么"],
+    "research": ["帮我研究一下这个话题", "深入了解一下", "做个调研", "查查这个行业的资料", "调研一下这个行业", "研究一下市场", "查查行业资料"],
+    "deep_research": ["做一份深度研究报告", "全面调研一下这个市场", "深入研究并写报告"],
+    "data_visualization": ["把数据做成图表", "画个柱状图", "做个可视化图表", "生成数据图"],
+    "seo_optimize": ["优化一下SEO", "帮我做搜索引擎优化", "提升一下搜索排名", "网站排名怎么提升", "提升搜索排名", "优化网站SEO"],
+    "competitor_analysis": ["分析一下竞争对手", "看看竞品怎么样", "做个竞品对比", "对手最近在做什么", "竞品有什么新动作", "看看对手的活动"],
+    "product_listing": ["帮我上架这个商品", "写个商品标题", "做个产品详情页"],
+    "ecommerce_listing": ["写电商文案", "做个淘宝商品描述", "商品卖点提炼"],
+    "invoice_create": ["开个发票", "帮我做个发票", "生成一张发票"],
+    "ocr": ["识别一下图片里的文字", "把图片转成文字", "OCR识别这张图", "识别发票上的金额", "把图片里的字提取出来", "识别这张图上的文字"],
+    "pdf_read": ["读一下这个PDF", "看看这个PDF讲了什么", "提取PDF内容"],
+    "image_analysis": ["看看这张图片", "分析一下这张图", "这图片里有什么"],
+    "status_query": ["进展怎么样了", "做到哪一步了", "现在什么状态", "进度如何", "项目推进到哪了", "进度到哪了", "事情办得怎么样了"],
+    "system_status": ["系统运行正常吗", "看看服务器状态", "服务还活着吗"],
+    "capability_query": ["你能做什么", "你会什么", "介绍一下你的功能", "你能帮我干啥", "你都有啥本事", "你能干啥", "你会做些什么"],
+    "user_confirm": ["好的就这样", "确认", "可以", "没问题就这么办", "就按这个办", "就这么定了", "行就这样"],
+    "user_cancel": ["取消吧", "算了不要了", "停下", "别做了"],
+    "navigation": ["怎么去那里", "帮我导航", "路线怎么走", "到机场怎么走", "坐几号线去", "怎么坐地铁去", "去高铁站怎么走"],
+    "poi_search": ["附近有什么好吃的", "找找附近的咖啡馆", "周边有什么店", "楼下有啥好吃的", "附近哪家馆子好", "周边有什么餐厅"],
+    "price_monitor": ["帮我盯着这个价格", "降价了告诉我", "监控一下价格变化", "降到这个价告诉我", "便宜了通知我", "盯着价格变化"],
+    "market_overview": ["看看今天大盘", "股市行情怎么样", "市场整体走势", "股市最近怎么样", "大盘走势如何", "看看行情", "市场动静"],
+    "decision_analysis": ["帮我分析一下该选哪个", "这两个方案哪个好", "帮我做个决策分析"],
+    "article_rewrite": ["帮我改写这篇文章", "把这段话润色一下", "换个说法写一遍", "把文章改得通俗点", "改写得口语化一点", "把这段改简单点"],
+    "workflow": ["帮我把这个流程自动化", "设置一个工作流", "定时执行这个任务"],
+    "video_subtitle": ["给视频配字幕", "加个字幕", "视频字幕生成"],
+    "cron_management": ["设置一个定时任务", "每天早上提醒我", "帮我建个定时提醒", "每天自动发日报", "定时发送消息", "每天八点自动执行"],
+}
+
+import math
+from collections import Counter
+
+def _ngrams(text: str, n: int = 2) -> list:
+    t = re.sub(r"\s+", "", text.lower())
+    grams = []
+    for size in (2, 3):
+        grams += [t[i:i + size] for i in range(len(t) - size + 1)]
+    return grams
+
+_SEM_IDF = None
+_SEM_VECS = None
+
+def _semantic_index():
+    global _SEM_IDF, _SEM_VECS
+    if _SEM_VECS is not None:
+        return
+    docs = {}
+    for intent, examples in INTENT_EXAMPLES.items():
+        docs[intent] = Counter()
+        for ex in examples:
+            docs[intent].update(_ngrams(ex))
+    df = Counter()
+    for vec in docs.values():
+        for g in vec:
+            df[g] += 1
+    total = len(docs)
+    _SEM_IDF = {g: math.log((total + 1) / (c + 1)) + 1 for g, c in df.items()}
+    _SEM_VECS = {}
+    for intent, vec in docs.items():
+        w = {g: (1 + math.log(c)) * _SEM_IDF.get(g, 1.0) for g, c in vec.items()}
+        norm = math.sqrt(sum(v * v for v in w.values())) or 1.0
+        _SEM_VECS[intent] = (w, norm)
+
+def semantic_match(user_input: str, top_k: int = 3) -> list:
+    """返回 [(intent, score), ...] 按相似度降序"""
+    _semantic_index()
+    q = Counter(_ngrams(user_input))
+    if not q:
+        return []
+    qw = {g: (1 + math.log(c)) * _SEM_IDF.get(g, 1.0) for g, c in q.items()}
+    qnorm = math.sqrt(sum(v * v for v in qw.values())) or 1.0
+    scores = []
+    for intent, (w, norm) in _SEM_VECS.items():
+        dot = sum(qw[g] * w[g] for g in qw if g in w)
+        scores.append((intent, dot / (qnorm * norm)))
+    scores.sort(key=lambda x: x[1], reverse=True)
+    return scores[:top_k]
+
+_SEMANTIC_THRESHOLD = 0.20
+
+def _semantic_fallback(user_input: str, start: float):
+    """规则未命中时的语义回退。命中返回与 match() 相同结构的 dict，否则 None。"""
+    try:
+        ranked = semantic_match(user_input, top_k=1)
+        if not ranked or ranked[0][1] < _SEMANTIC_THRESHOLD:
+            return None
+        intent, score = ranked[0]
+        # 借同意图规则的 routing 配置
+        routing = {"suggested_model": "deepseek/deepseek-chat", "suggested_skills": [],
+                   "use_reasoning_chain": False, "reasoning_template": None,
+                   "use_memory_search": False, "risk_level": "low"}
+        action_type = "chat"
+        for rule in (_compiled_rules or []):
+            if rule.get("intent") == intent:
+                routing["suggested_model"] = rule.get("model", routing["suggested_model"])
+                routing["suggested_skills"] = rule.get("skills", [])
+                routing["use_reasoning_chain"] = rule.get("use_reasoning", False)
+                routing["reasoning_template"] = rule.get("reasoning_template")
+                routing["use_memory_search"] = rule.get("use_memory", False)
+                routing["risk_level"] = rule.get("risk", "low")
+                action_type = rule.get("action_type", "chat")
+                break
+        elapsed_ms = int((time.monotonic() - start) * 1000000) / 1000
+        return {
+            "matched": True, "rule_id": "_semantic", "intent": intent,
+            "action_type": action_type, "routing": routing,
+            "_source": f"semantic:{intent}@{score:.2f}", "_latency_ms": elapsed_ms,
+            "_semantic_score": round(score, 3),
+        }
+    except Exception:
+        return None
+
+_GENERIC_INTENTS = {"web_search", "knowledge_search", "research", "deep_research"}
+
 def detect_compound_intent(user_input: str) -> bool:
-    """检测是否为复合意图: 连接词标记 或 多个不同意图同时命中"""
+    """检测是否为复合意图: 连接词标记 / 多个非通用意图命中 / 分句语义各异"""
     text = user_input[:300]
     if any(p.search(text) for p in COMPOUND_MARKERS):
         return True
     try:
-        intents = {m.get("intent") for m in match_all(user_input, limit=3)}
+        intents = {m.get("intent") for m in match_all(user_input, limit=5)}
         intents.discard(None)
         intents.discard("unknown")
-        return len(intents) >= 2
+        intents -= _GENERIC_INTENTS
+        if len(intents) >= 2:
+            return True
     except Exception:
-        return False
+        pass
+    # 分句语义: 各分句语义意图不同且都够置信
+    try:
+        clauses = [c.strip() for c in re.split(r"[，,；;。]", text) if len(c.strip()) >= 2]
+        if len(clauses) >= 2:
+            found = set()
+            for clause in clauses:
+                ranked = semantic_match(clause, top_k=1)
+                if ranked and ranked[0][1] >= 0.30:
+                    found.add(ranked[0][0])
+            found -= _GENERIC_INTENTS
+            return len(found) >= 2
+    except Exception:
+        pass
+    return False
 
 
 def match(user_input: str) -> dict:
@@ -577,6 +743,9 @@ def match(user_input: str) -> dict:
         _record_hit(best_match["id"])
         return result
 
+    fb = _semantic_fallback(input_stripped, start)
+    if fb:
+        return fb
     return {"matched": False, "_latency_ms": elapsed_ms}
 
 
