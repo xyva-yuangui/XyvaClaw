@@ -76,6 +76,8 @@ BUILTIN_RULES = [
      "intent": "user_cancel", "action_type": "chat", "risk": "low", "priority": 95},
     {"id": "feedback_01", "patterns": [r"^(不对|错了|不是这个|重来|重新)[！!。.\s]*$"],
      "intent": "negative_feedback", "action_type": "chat", "risk": "low", "priority": 90},
+    {"id": "correction_01", "patterns": [r"(不对|错了|不是这个意思|你理解错了|理解有误|纠正一下|更正一下|我说的是|我的意思是)"],
+     "intent": "correction", "action_type": "learn", "risk": "low", "priority": 92},
     {"id": "feedback_02", "patterns": [r"^(很好|不错|对的|正确|完美|棒|牛|厉害|nice|great|good)[！!。.\s]*$"],
      "intent": "positive_feedback", "action_type": "chat", "risk": "low", "priority": 90},
     {"id": "calc_01", "patterns": [r"^\s*[\d\s\+\-\*\/\(\)\.%]+\s*[=？?]?\s*$"],
@@ -507,9 +509,17 @@ def load_custom_rules():
 
 
 def detect_compound_intent(user_input: str) -> bool:
-    """检测是否为复合意图(含连接词+后续动词), 仅正则, 0ms开销"""
+    """检测是否为复合意图: 连接词标记 或 多个不同意图同时命中"""
     text = user_input[:300]
-    return any(p.search(text) for p in COMPOUND_MARKERS)
+    if any(p.search(text) for p in COMPOUND_MARKERS):
+        return True
+    try:
+        intents = {m.get("intent") for m in match_all(user_input, limit=3)}
+        intents.discard(None)
+        intents.discard("unknown")
+        return len(intents) >= 2
+    except Exception:
+        return False
 
 
 def match(user_input: str) -> dict:

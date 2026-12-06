@@ -144,7 +144,7 @@ if command -v openclaw &>/dev/null; then
     log_ok "OpenClaw 已安装 ($CURRENT_VER)"
 else
     log_info "安装 OpenClaw..."
-    sudo npm install -g openclaw@latest
+    sudo npm install -g "openclaw@${OPENCLAW_VERSION:-latest}"
     log_ok "OpenClaw 安装完成"
 fi
 
@@ -285,6 +285,46 @@ else
         cd "$XYVACLAW_HOME"
         python3 "$SCRIPT_DIR/installer/restore-config.py" \
             "$XYVACLAW_HOME/openclaw.json.template" "$ENV_FILE"
+    fi
+fi
+
+
+# V15 cognitive hook: self-test, then auto-enable when healthy.
+COGNITIVE_CORE="$XYVACLAW_HOME/workspace/scripts/v15/cognitive-core-v15.py"
+COGNITIVE_SERVER="$XYVACLAW_HOME/workspace/scripts/v15/cognitive-server-v15.py"
+GENERATED_CONFIG="$XYVACLAW_HOME/.openclaw/openclaw.json"
+if [ -f "$COGNITIVE_CORE" ] && [ -f "$GENERATED_CONFIG" ]; then
+    if python3 "$COGNITIVE_CORE" --analyze "测试" 2>/dev/null | grep -q '"ok": true'; then
+        if python3 - "$GENERATED_CONFIG" <<'PYEOF' 2>/dev/null
+import json, sys
+path = sys.argv[1]
+with open(path, encoding="utf-8") as f:
+    cfg = json.load(f)
+entry = cfg.setdefault("plugins", {}).setdefault("entries", {}).setdefault("v15-cognitive-hook", {})
+entry["enabled"] = True
+with open(path, "w", encoding="utf-8") as f:
+    json.dump(cfg, f, indent=2, ensure_ascii=False)
+    f.write("\n")
+PYEOF
+        then
+            log_ok "V15 认知钩子自检通过，已自动开启"
+        else
+            log_info "V15 认知钩子自动开启失败，保持默认关闭（可手动开启）"
+        fi
+        # 常驻认知服务: 避免每条消息 spawn python3
+        if [ -f "$COGNITIVE_SERVER" ]; then
+            if ! curl -s -o /dev/null "http://127.0.0.1:19091/health" 2>/dev/null; then
+                nohup python3 "$COGNITIVE_SERVER" > "$XYVACLAW_HOME/logs/cognitive-server.log" 2>&1 &
+                sleep 2
+            fi
+            if curl -s -o /dev/null "http://127.0.0.1:19091/health" 2>/dev/null; then
+                log_ok "V15 认知常驻服务已启动 (127.0.0.1:19091)"
+            else
+                log_info "认知常驻服务未启动，钩子将回退到子进程模式（不影响使用）"
+            fi
+        fi
+    else
+        log_info "V15 认知核心自检未通过，认知钩子保持关闭（不影响正常使用）"
     fi
 fi
 

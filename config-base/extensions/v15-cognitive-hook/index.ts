@@ -31,6 +31,7 @@ type HookConfig = {
   timeoutMs: number;
   pythonBin: string;
   scriptPath: string;
+  serverUrl: string;
   minChars: number;
   maxContextChars: number;
   maxConsecutiveFailures: number;
@@ -41,6 +42,7 @@ const DEFAULTS: HookConfig = {
   timeoutMs: 1200,
   pythonBin: "python3",
   scriptPath: join(homedir(), ".openclaw/workspace/scripts/v15/cognitive-core-v15.py"),
+  serverUrl: "http://127.0.0.1:19091/analyze",
   minChars: 2,
   maxContextChars: 1200,
   maxConsecutiveFailures: 5,
@@ -56,6 +58,7 @@ function resolveConfig(raw: unknown): HookConfig {
     timeoutMs: num(r.timeoutMs, DEFAULTS.timeoutMs),
     pythonBin: str(r.pythonBin, DEFAULTS.pythonBin),
     scriptPath: str(r.scriptPath, DEFAULTS.scriptPath),
+    serverUrl: str(r.serverUrl, DEFAULTS.serverUrl),
     minChars: num(r.minChars, DEFAULTS.minChars),
     maxContextChars: num(r.maxContextChars, DEFAULTS.maxContextChars),
     maxConsecutiveFailures: num(r.maxConsecutiveFailures, DEFAULTS.maxConsecutiveFailures),
@@ -98,6 +101,25 @@ function isSkippable(text: string): boolean {
   if (t.startsWith("HEARTBEAT")) return true;
   if (/^Read HEARTBEAT\.md/i.test(t)) return true;
   return false;
+}
+
+async function runAnalyzeHttp(cfg: HookConfig, text: string): Promise<AnalyzeResult | null> {
+  if (!cfg.serverUrl) return null;
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), Math.min(cfg.timeoutMs, 800));
+    const res = await fetch(cfg.serverUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+      signal: ctrl.signal,
+    });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    return (await res.json()) as AnalyzeResult;
+  } catch {
+    return null;
+  }
 }
 
 function runAnalyze(cfg: HookConfig, text: string): Promise<AnalyzeResult | null> {
@@ -195,7 +217,7 @@ const plugin = {
       const text = extractUserText(event);
       if (isSkippable(text) || text.length < cfg.minChars) return {};
 
-      const result = await runAnalyze(cfg, text);
+      const result = (await runAnalyzeHttp(cfg, text)) ?? (await runAnalyze(cfg, text));
 
       if (!result || result.ok === false) {
         consecutiveFailures += 1;

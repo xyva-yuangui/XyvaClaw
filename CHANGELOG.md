@@ -2,6 +2,28 @@
 
 All notable changes to xyvaClaw will be documented in this file.
 
+## [2.2.0] - 2026-12-06
+
+### Fixed — 安装器与认知层大修（沙箱实测驱动）
+- **restore-config.py**：providers/models/defaults 全面类型守卫 + 配置归一化 + 每段 try/except 兜底，修复 Issue #1 崩溃类问题；`load_env` 支持 `export ` 前缀与单对引号剥离
+- **setup-wizard**：修复无参数调用 `restore-config.py` 的死代码；`.env` 值转义防损坏，写后 chmod 600
+- **cognitive-core finalize**：修复调用不存在的 `SelfCalibration.calibrate()`；新增记忆写入（热区会话 + 温区索引），对话可被后续检索命中
+- **memory-fabric search**：FTS5 中文整段分词导致短词查不到时回退 LIKE 子串匹配
+- **rule-engine**：复合意图检测增加「多意图同时命中」判定；新增纠错意图规则（不对/错了/不是这个意思…）
+- **telemetry-server**：未设 ADMIN_KEY 时统计接口直接 401；数据原子写入 + 事件上限 1000
+
+### Added
+- **认知常驻服务** `cognitive-server-v15.py`（127.0.0.1:19091）：认知核心常驻内存，钩子优先走 HTTP、失败回退子进程，避免每条消息 spawn python3
+- **纠错即时学习**：检测到用户纠正时注入提示并落盘 `.learnings/LEARNINGS.md`
+- **安装自检**：macOS/Linux 安装脚本在配置生成后自检认知核心，通过则自动开启 v15-cognitive-hook 并启动常驻服务
+- **CI**：Python/Shell 语法、JSON 合法性、V15 模块导入冒烟测试
+- **文档**：`docs/DINGTALK-SETUP.md`（钉钉通道现状与图片生成配置）
+
+### Changed
+- 技能数对齐 54（README 徽章与文案）
+- OpenClaw 安装版本可用 `OPENCLAW_VERSION` 环境变量锁定（默认 latest）
+- macOS 安装脚本端口释放覆盖 18789/18790/19090/19091
+
 ## [Unreleased] - 2026-08-07
 
 ### Added — V15 认知管道实装

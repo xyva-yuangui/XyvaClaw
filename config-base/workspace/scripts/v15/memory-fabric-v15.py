@@ -411,10 +411,22 @@ class MemoryFabric:
                 FROM memory_fts WHERE memory_fts MATCH ? ORDER BY rank LIMIT ?
             """, (expanded, limit)).fetchall()
         except Exception:
-            rows = conn.execute("""
+            rows = []
+        if not rows:
+            # FTS5 unicode61 对中文按整段分词, 短词常查不到; 回退到 LIKE 子串匹配
+            terms = [t for t in [query] + [query[i:i+2] for i in range(max(0, len(query) - 1))] if t]
+            seen_terms = []
+            for t in terms:
+                if t not in seen_terms:
+                    seen_terms.append(t)
+            conds = " OR ".join(["content LIKE ? OR title LIKE ?"] * len(seen_terms))
+            params = []
+            for t in seen_terms:
+                params += [f"%{t}%", f"%{t}%"]
+            rows = conn.execute(f"""
                 SELECT source, title, substr(content, 1, 200), tags, created_at, 0
-                FROM memory_fts WHERE content LIKE ? OR title LIKE ? ORDER BY created_at DESC LIMIT ?
-            """, (f"%{query}%", f"%{query}%", limit)).fetchall()
+                FROM memory_fts WHERE {conds} ORDER BY created_at DESC LIMIT ?
+            """, (*params, limit)).fetchall()
 
         # 向量检索 (冷区, graceful降级)
         vec_results = self._vector_search(query, top_k=top_k)

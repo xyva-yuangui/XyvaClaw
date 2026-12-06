@@ -59,8 +59,29 @@ def bailian_base_url(api_key):
     return 'https://dashscope.aliyuncs.com/compatible-mode/v1'
 
 
+def _normalize_providers(data):
+    """Ensure models.providers values are dicts so later .get()/assignment
+    cannot crash on malformed existing configs (Issue #1 crash class)."""
+    models = data.get('models')
+    if isinstance(models, dict):
+        providers = models.get('providers')
+        if isinstance(providers, dict):
+            for name, prov in list(providers.items()):
+                if not isinstance(prov, dict):
+                    providers[name] = {}
+        elif providers is not None:
+            models['providers'] = {}
+    agents = data.get('agents')
+    if isinstance(agents, dict):
+        defaults = agents.get('defaults')
+        if isinstance(defaults, dict) and 'model' in defaults and not isinstance(defaults['model'], dict):
+            del defaults['model']
+    return data
+
+
 def apply_env(data, env):
     """Apply environment variables to config template"""
+    data = _normalize_providers(data)
     home_dir = str(Path.home())
 
     # DeepSeek
@@ -249,6 +270,7 @@ def apply_env(data, env):
 
 
 def apply_wizard(data, wizard):
+    data = _normalize_providers(data)
     """Apply wizard UI config to data"""
     if not wizard:
         return data

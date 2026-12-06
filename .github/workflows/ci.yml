@@ -21,6 +21,12 @@ jobs:
           python3 -m compileall -q installer config-base/workspace/scripts config-base/workspace/skills scripts 2>/dev/null || \
           python3 -m compileall -q installer config-base/workspace/scripts
 
+      - name: V15 module import smoke test
+        run: |
+          mkdir -p /tmp/xc-ci/workspace/state
+          OPENCLAW_WORKSPACE=/tmp/xc-ci/workspace python3 config-base/workspace/scripts/v15/cognitive-core-v15.py --boot
+          OPENCLAW_WORKSPACE=/tmp/xc-ci/workspace python3 config-base/workspace/scripts/v15/cognitive-core-v15.py --analyze "帮我查一下明天北京的天气"
+
       - name: Shell syntax check
         run: |
           for f in xyvaclaw-setup.sh xyvaclaw-setup-linux.sh scripts/*.sh; do
