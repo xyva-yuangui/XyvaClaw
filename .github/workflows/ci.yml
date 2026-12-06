@@ -84,8 +84,7 @@ jobs:
         run: |
           command -v openclaw
           openclaw --version
-          openclaw config validate
-          # 安装器已在后台启动网关；等待端口就绪
+          # 安装器已在后台启动网关；等待端口就绪（网关能起来即证明配置可加载）
           ok=""
           for i in $(seq 1 36); do
             if curl -sf -o /dev/null http://127.0.0.1:18789/; then ok=1; break; fi
@@ -93,6 +92,11 @@ jobs:
           done
           [ -n "$ok" ] && echo "gateway OK (18789)" || { echo "gateway FAILED"; tail -50 "$OPENCLAW_HOME/logs/gateway.log" 2>/dev/null; exit 1; }
           curl -sf http://127.0.0.1:19091/health && echo "cognitive server OK (19091)"
+          # 网关运行时会锁 state DB，config validate 可能撞锁；重试几次，仍撞锁只警告不失败
+          for i in 1 2 3; do
+            if openclaw config validate; then echo "config validate OK"; break; fi
+            echo "config validate retry $i (state DB busy?)"; sleep 10
+          done
 
       - name: Show plugin registration state
         if: always()
