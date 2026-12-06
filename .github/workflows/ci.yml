@@ -27,6 +27,9 @@ jobs:
           OPENCLAW_WORKSPACE=/tmp/xc-ci/workspace python3 config-base/workspace/scripts/v15/cognitive-core-v15.py --boot
           OPENCLAW_WORKSPACE=/tmp/xc-ci/workspace python3 config-base/workspace/scripts/v15/cognitive-core-v15.py --analyze "帮我查一下明天北京的天气"
 
+      - name: Intent recognition eval (82 cases, >=90%)
+        run: python3 tests/eval_intent.py --threshold 0.9
+
       - name: Shell syntax check
         run: |
           for f in xyvaclaw-setup.sh xyvaclaw-setup-linux.sh scripts/*.sh; do
