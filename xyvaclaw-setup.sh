@@ -323,7 +323,12 @@ if command -v openclaw &>/dev/null; then
     log_ok "OpenClaw 已安装 ($CURRENT_VER)"
 else
     log_info "安装 OpenClaw..."
-    npm install -g "openclaw@${OPENCLAW_VERSION:-latest}"
+    npm install -g "openclaw@${OPENCLAW_VERSION:-2026.12.3}"
+    if ! command -v openclaw &>/dev/null; then
+        log_fail "OpenClaw 安装后仍找不到 openclaw 命令，请检查 npm 全局路径后重试"
+        exit 1
+    fi
+    log_ok "OpenClaw $(openclaw --version 2>/dev/null | head -1)"
     log_ok "OpenClaw 安装完成"
 fi
 
@@ -608,7 +613,7 @@ PYEOF
         COGNITIVE_SERVER="$XYVACLAW_HOME/workspace/scripts/v15/cognitive-server-v15.py"
         if [ -f "$COGNITIVE_SERVER" ]; then
             if ! curl -s -o /dev/null "http://127.0.0.1:19091/health" 2>/dev/null; then
-                nohup python3 "$COGNITIVE_SERVER" > "$XYVACLAW_HOME/logs/cognitive-server.log" 2>&1 &
+                OPENCLAW_WORKSPACE="$XYVACLAW_HOME/workspace" nohup python3 "$COGNITIVE_SERVER" > "$XYVACLAW_HOME/logs/cognitive-server.log" 2>&1 &
                 sleep 2
             fi
             if curl -s -o /dev/null "http://127.0.0.1:19091/health" 2>/dev/null; then
@@ -625,6 +630,7 @@ fi
 # ============================================
 # Step 4.5: Register local plugins with OpenClaw
 # ============================================
+chmod 700 "$XYVACLAW_HOME/.openclaw" 2>/dev/null || true
 OPENCLAW_CONFIG="$XYVACLAW_HOME/.openclaw/openclaw.json"
 if [ -f "$OPENCLAW_CONFIG" ]; then
     log_info "注册本地插件到 OpenClaw..."
@@ -653,7 +659,7 @@ with open(p, 'w') as f: json.dump(d, f, indent=2)
     # Register lossless-claw
     PLUGINS_OK=true
     if [ -d "$XYVACLAW_HOME/extensions/lossless-claw" ]; then
-        if openclaw plugins install --link "$XYVACLAW_HOME/extensions/lossless-claw" 2>&1 | tail -3; then
+        if openclaw plugins install --link --force --accept-capabilities "$XYVACLAW_HOME/extensions/lossless-claw" 2>&1 | tail -3; then
             log_ok "lossless-claw 插件已注册"
         else
             log_warn "lossless-claw 插件注册失败（将使用手动注入）"
@@ -663,7 +669,7 @@ with open(p, 'w') as f: json.dump(d, f, indent=2)
 
     # Register feishu_local
     if [ -d "$XYVACLAW_HOME/extensions/feishu" ]; then
-        if openclaw plugins install --link "$XYVACLAW_HOME/extensions/feishu" 2>&1 | tail -3; then
+        if openclaw plugins install --link --force --accept-capabilities "$XYVACLAW_HOME/extensions/feishu" 2>&1 | tail -3; then
             log_ok "feishu_local 插件已注册"
         else
             log_warn "feishu_local 插件注册失败（将使用手动注入）"
@@ -673,7 +679,7 @@ with open(p, 'w') as f: json.dump(d, f, indent=2)
 
     # Register v15-cognitive-hook (认知注入钩子，默认在 openclaw.json 中 disabled)
     if [ -d "$XYVACLAW_HOME/extensions/v15-cognitive-hook" ]; then
-        if openclaw plugins install --link "$XYVACLAW_HOME/extensions/v15-cognitive-hook" 2>&1 | tail -3; then
+        if openclaw plugins install --link --force --accept-capabilities "$XYVACLAW_HOME/extensions/v15-cognitive-hook" 2>&1 | tail -3; then
             log_ok "v15-cognitive-hook 插件已注册"
         else
             log_warn "v15-cognitive-hook 插件注册失败"
@@ -685,12 +691,12 @@ with open(p, 'w') as f: json.dump(d, f, indent=2)
     if [ "$PLUGINS_OK" = false ]; then
         log_info "手动注入插件路径..."
         python3 -c "
-import json, sys
+import json, sys, os
 p = sys.argv[1]
 with open(p) as f: d = json.load(f)
 load = d.setdefault('plugins', {}).setdefault('load', {})
 paths = load.get('paths', [])
-for ext_path in ['\$OPENCLAW_HOME/extensions/lossless-claw', '\$OPENCLAW_HOME/extensions/feishu']:
+for ext_path in [os.path.join(os.environ.get('XYVACLAW_HOME',''), 'extensions/lossless-claw'), os.path.join(os.environ.get('XYVACLAW_HOME',''), 'extensions/feishu'), os.path.join(os.environ.get('XYVACLAW_HOME',''), 'extensions/v15-cognitive-hook')]:
     if ext_path not in paths:
         paths.append(ext_path)
 load['paths'] = paths

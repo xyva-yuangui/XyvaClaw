@@ -2,6 +2,15 @@
 
 All notable changes to xyvaClaw will be documented in this file.
 
+## [2.2.1] - 2026-12-06
+
+### Fixed — 虚拟机完整安装实测修复
+- **Linux 安装脚本**：`sudo npm` 在 nvm 环境找不到 npm（先免 sudo、失败再带 PATH）；`$USER` 未定义导致 set -u 崩溃；补齐插件注册（此前 Linux 从未注册扩展，认知钩子不加载）
+- **配置模板对齐 OpenClaw 2026.12.3**：移除/改名 10 个失效键（`allowPromptInjection`→`allowPromptModification`、`memorySearch`→`memory.search`、`resetByType.dm`→`direct` 等），网关可正常启动
+- **插件安装命令**：补 `--force --accept-capabilities`（新版 OpenClaw 要求）
+- **认知钩子路径**：按 OPENCLAW_HOME/~/.xyvaclaw/~/.openclaw 逐个探测 cognitive-core 路径（此前写死 ~/.openclaw，与 ~/.xyvaclaw 布局不符，钩子静默不注册）；子进程注入 OPENCLAW_WORKSPACE
+- **安装验证**：OpenClaw 装后校验命令存在，失败明确报错；默认锁定已验证版本 2026.12.3（`OPENCLAW_VERSION` 可覆盖）
+
 ## [2.2.0] - 2026-12-06
 
 ### Fixed — 安装器与认知层大修（沙箱实测驱动）
