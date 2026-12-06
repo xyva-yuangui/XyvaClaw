@@ -122,8 +122,14 @@ MISSING=()
 if command -v node &>/dev/null; then
     NODE_VER=$(node -v | sed 's/v//')
     NODE_MAJOR=$(echo "$NODE_VER" | cut -d. -f1)
-    if [ "$NODE_MAJOR" -lt 22 ]; then
-        MISSING+=("node (当前 $NODE_VER, 需要 22+)")
+    NODE_MINOR=$(echo "$NODE_VER" | cut -d. -f2)
+    # OpenClaw 2026.12.3 要求 Node >=24.16.0 <25 || >=26.1.0
+    NODE_OK=false
+    if [ "$NODE_MAJOR" -eq 24 ] && [ "$NODE_MINOR" -ge 16 ]; then NODE_OK=true; fi
+    if [ "$NODE_MAJOR" -eq 26 ] && [ "$NODE_MINOR" -ge 1 ]; then NODE_OK=true; fi
+    if [ "$NODE_MAJOR" -gt 26 ]; then NODE_OK=true; fi
+    if [ "$NODE_OK" = false ]; then
+        MISSING+=("node (当前 $NODE_VER, 需要 24.16+ 的 24.x 或 26.1+)")
     else
         log_ok "Node.js $NODE_VER"
     fi
@@ -172,7 +178,7 @@ if [ ${#MISSING[@]} -gt 0 ]; then
         fi
         for dep in "${MISSING[@]}"; do
             case "$dep" in
-                node*) brew install node ;;
+                node*) brew install node@24 ;;
                 python3) brew install python ;;
                 ffmpeg) brew install ffmpeg ;;
             esac
