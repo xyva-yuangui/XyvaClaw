@@ -2,6 +2,12 @@
 
 All notable changes to xyvaClaw will be documented in this file.
 
+## [2.2.2] - 2026-12-06
+
+### Fixed — CI 冒烟测试抓到的问题
+- **Node 版本要求修正**：OpenClaw 2026.12.3 需要 Node >=24.16.0 <25 || >=26.1.0，安装脚本此前只要求 22+，Node 22/25 用户会在装 OpenClaw 时失败且报错不直观。双脚本环境检查已按真实要求判定（24.16+ 的 24.x 或 26.1+），Linux 自动安装改用 NodeSource 24.x，macOS 改 brew node@24
+- **CI 新增干净安装冒烟测试**（install-smoke job）：每次 push/PR 在干净 runner 上完整跑一遍 Linux 一键安装并验证网关与认知服务
+
 ## [2.2.1] - 2026-12-06
 
 ### Fixed — 虚拟机完整安装实测修复
