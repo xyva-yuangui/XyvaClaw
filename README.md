@@ -6,7 +6,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Linux-lightgrey.svg)]()
-[![Node.js](https://img.shields.io/badge/Node.js-22%2B-green.svg)]()
+[![Node.js](https://img.shields.io/badge/Node.js-24.16%2B-green.svg)]()
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)]()
 [![Skills](https://img.shields.io/badge/Skills-54-orange.svg)]()
 [![V15 Pipeline](https://img.shields.io/badge/Cognitive-V15-red.svg)]()
@@ -118,8 +118,8 @@ xyvaClaw 是基于 [OpenClaw](https://openclaw.ai/) 运行时**深度增强**的
 ## 🧠 V15 认知管道 — 核心引擎
 
 > **已实装**：V15 认知引擎源码（17 个 Python 模块）随仓库附带，位于 `config-base/workspace/scripts/v15/`。
-> 通过 `v15-cognitive-hook` 插件在每轮对话构建 prompt 前注入认知上下文（规则意图识别 / 长期记忆检索 / 技能预选），
-> 注入耗时实测 70–180ms，全链路 fail-open。默认关闭，开启方法见
+> 通过 `v15-cognitive-hook` 插件在每轮对话构建 prompt 前注入认知上下文（规则+语义双层意图识别 / 长期记忆检索 / 技能预选），
+> 注入耗时实测约 65ms（常驻服务），全链路 fail-open。安装时认知核心自检通过即自动开启，手动开启方法见
 > [openclaw-cognitive-kit](openclaw-cognitive-kit/) 说明。
 
 每条用户消息经过 **V15 Orchestrator** 统一编排的五阶段管道：
@@ -348,7 +348,7 @@ Tier 1: DeepSeek (5s timeout)  ──失败──→  Tier 2: Qwen3.5+ (15s)  �
                     │                          │                          │
               ┌─────▼─────┐            ┌───────▼───────┐          ┌──────▼──────┐
               │ Bootstrap  │            │ V5 Orchestrator│          │   Skills    │
-              │ Bundle     │            │ 认知管道        │          │  42 个技能   │
+              │ Bundle     │            │ 认知管道        │          │  54 个技能   │
               │ (SOUL/USER │            │                │          │             │
               │ /TOOLS/... │            │ ① 消息分析      │          │ quant/xhs/  │
               │  → JSON)   │            │ ② 任务分解      │          │ browser/    │
@@ -384,7 +384,7 @@ Tier 1: DeepSeek (5s timeout)  ──失败──→  Tier 2: Qwen3.5+ (15s)  �
 │   ├── HEARTBEAT.md           # 心跳任务
 │   ├── MEMORY.md              # 长期记忆
 │   ├── SESSION-STATE.md       # 会话状态
-│   ├── skills/                # 42 个技能模块
+│   ├── skills/                # 54 个技能模块
 │   ├── scripts/               # V5 认知管道脚本
 │   ├── memory/                # 每日记忆
 │   ├── .reasoning/            # 推理库 (SQLite)
@@ -426,7 +426,7 @@ DEEPSEEK_API_KEY=sk-your-key \
 | 要求 | 详情 |
 |------|------|
 | **操作系统** | macOS 12+ 或 Linux (Ubuntu 22+, Debian 12+, CentOS 8+) |
-| **Node.js** | 22+（缺失时自动安装） |
+| **Node.js** | 24.16+（24.x）或 26.1+（OpenClaw 2026.12.3 要求，缺失时自动安装） |
 | **Python** | 3.10+（缺失时自动安装） |
 | **API Key** | 至少一个：[DeepSeek](https://platform.deepseek.com/api_keys) 或 [百炼](https://bailian.console.aliyun.com/) |
 

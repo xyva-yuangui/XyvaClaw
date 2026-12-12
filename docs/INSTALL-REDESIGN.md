@@ -115,7 +115,7 @@ BAILIAN_API_KEY=sk-sp-xxx bash xyvaclaw-setup.sh
 **方式 B — 安装时交互式提问（小白用户）：**
 ```
 请粘贴你的 API Key（从 bailian.console.aliyun.com 获取）:
-> sk-sp-0e18bc017d6748c985ac273e47701224
+> sk-your-key
 ✅ API Key 有效（百炼 Coding Plan → qwen3.5-plus 可用）
 ```
 
@@ -212,7 +212,7 @@ $ git clone https://github.com/xyva-yuangui/XyvaClaw.git && cd XyvaClaw && bash 
   请粘贴你的 API Key
   （获取地址：https://bailian.console.aliyun.com → API-KEY 管理 → 创建）
   
-  > sk-sp-0e18bc017d6748c985ac273e47701224
+  > sk-your-key
   
   ✅ 百炼 Coding Plan 密钥有效
   ✅ 可用模型: qwen3.5-plus, qwen3-max, kimi-k2.5

@@ -6,7 +6,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Linux-lightgrey.svg)]()
-[![Node.js](https://img.shields.io/badge/Node.js-22%2B-green.svg)]()
+[![Node.js](https://img.shields.io/badge/Node.js-24.16%2B-green.svg)]()
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)]()
 [![Skills](https://img.shields.io/badge/Skills-54-orange.svg)]()
 [![V15 Pipeline](https://img.shields.io/badge/Cognitive-V15-red.svg)]()
@@ -82,7 +82,7 @@ Think of it as **OpenClaw on steroids**: same engine, but with pre-tuned models,
 | **Memory** | Basic MEMORY.md | **4-tier**: session → daily → long-term → reasoning store (SQLite) |
 | **Reasoning** | Depends on model | **5 structured templates** + adversarial pro/con reasoning |
 | **Feishu/Lark** | Basic send/receive | **112 TypeScript source files** covering nearly every API |
-| **Skills** | Install one by one | **42 skills pre-installed**, organized by category |
+| **Skills** | Install one by one | **54 skills pre-installed**, organized by category |
 | **Self-Evolution** | ❌ None | ✅ Error tracking → pattern library → rule promotion |
 | **Ops** | Manual | Health checks, log rotation, auto-start, cron maintenance |
 
@@ -92,9 +92,10 @@ Think of it as **OpenClaw on steroids**: same engine, but with pre-tuned models,
 
 > **Shipped**: the V15 cognitive engine source (17 Python modules) lives in
 > `config-base/workspace/scripts/v15/`. The `v15-cognitive-hook` plugin injects
-> cognitive context (rule intent / long-term memory / skill pre-selection) before
-> every prompt build — 70–180ms, fail-open, disabled by default. See
-> [openclaw-cognitive-kit](openclaw-cognitive-kit/) for how to enable it.
+> cognitive context (rule + semantic intent / long-term memory / skill pre-selection) before
+> every prompt build — ~65ms via the resident server, fail-open. Auto-enabled when the
+> installer's cognitive self-test passes; see
+> [openclaw-cognitive-kit](openclaw-cognitive-kit/) for manual enablement.
 
 Every user message passes through the **V15 Orchestrator**'s five-stage pipeline:
 
@@ -405,7 +406,7 @@ DEEPSEEK_API_KEY=sk-your-key \
 | Requirement | Details |
 |-------------|---------|
 | **OS** | macOS 12+ or Linux (Ubuntu 22+, Debian 12+, CentOS 8+) |
-| **Node.js** | 22+ (auto-installed if missing) |
+| **Node.js** | 24.16+ (24.x) or 26.1+ (required by OpenClaw 2026.12.3, auto-installed if missing) |
 | **Python** | 3.10+ (auto-installed if missing) |
 | **API Key** | At least one: [DeepSeek](https://platform.deepseek.com/api_keys) or [Bailian](https://bailian.console.aliyun.com/) |
 
